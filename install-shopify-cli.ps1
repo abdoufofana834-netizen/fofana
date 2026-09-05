@@ -3,11 +3,12 @@
     Installe le Shopify CLI sur Windows.
 
 .DESCRIPTION
-    Essaie d'abord winget (methode la plus simple, sans dependance).
-    Si winget echoue ou n'est pas disponible, bascule sur npm, en
-    installant Node.js au prealable si la version presente est trop
-    ancienne (le Shopify CLI 4.x exige Node >= 22.12.0).
-    Installe aussi Git, requis par le CLI pour les themes et les apps.
+    Installe le Shopify CLI via npm. Shopify ne publie aucun paquet
+    winget (verifie contre microsoft/winget-pkgs : aucun manifeste
+    Shopify), npm est donc la seule voie automatisable.
+    Installe Node.js au prealable s'il est absent ou trop ancien
+    (le Shopify CLI 4.x exige Node >= 22.12.0), ainsi que Git, requis
+    par le CLI pour les themes et les apps.
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File .\install-shopify-cli.ps1
@@ -105,57 +106,55 @@ if (Test-Command 'git') {
     }
 }
 
-# --- Shopify CLI, tentative 1 : winget ---------------------------------
-Write-Step "Installation du Shopify CLI (winget)"
-$installed = Install-WithWinget -Id 'Shopify.ShopifyCLI' -Label 'Shopify CLI'
+# --- Node.js -----------------------------------------------------------
+# npm est la seule voie d'installation automatisable du CLI, et elle
+# exige Node.
+Write-Step "Verification de Node.js"
 
-# --- Shopify CLI, tentative 2 : npm ------------------------------------
-if (-not $installed) {
-    Write-Step "Bascule sur la methode npm"
+$nodeVersion = Get-NodeVersion
+if ($null -eq $nodeVersion) {
+    Write-Host "    Node.js est absent."
+} elseif ($nodeVersion -lt $NodeMinimum) {
+    Write-Host "    Node.js $nodeVersion est trop ancien (minimum $NodeMinimum)."
+} else {
+    Write-Ok "Node.js $nodeVersion"
+}
+
+if ($null -eq $nodeVersion -or $nodeVersion -lt $NodeMinimum) {
+    if (-not (Install-WithWinget -Id 'OpenJS.NodeJS.LTS' -Label 'Node.js LTS')) {
+        Write-Warn "Installation de Node.js impossible."
+        Write-Warn "Telechargez-le manuellement : https://nodejs.org/en/download"
+        exit 1
+    }
 
     $nodeVersion = Get-NodeVersion
-    if ($null -eq $nodeVersion) {
-        Write-Host "    Node.js est absent."
-    } elseif ($nodeVersion -lt $NodeMinimum) {
-        Write-Host "    Node.js $nodeVersion est trop ancien (minimum $NodeMinimum)."
-    } else {
-        Write-Ok "Node.js $nodeVersion"
-    }
-
     if ($null -eq $nodeVersion -or $nodeVersion -lt $NodeMinimum) {
-        if (-not (Install-WithWinget -Id 'OpenJS.NodeJS.LTS' -Label 'Node.js LTS')) {
-            Write-Warn "Installation de Node.js impossible."
-            Write-Warn "Telechargez-le manuellement : https://nodejs.org/en/download"
-            exit 1
-        }
-
-        $nodeVersion = Get-NodeVersion
-        if ($null -eq $nodeVersion -or $nodeVersion -lt $NodeMinimum) {
-            Write-Warn "Node.js vient d'etre installe mais n'est pas encore visible."
-            Write-Warn "Fermez ce terminal, rouvrez-le, puis relancez ce script."
-            exit 1
-        }
-        Write-Ok "Node.js $nodeVersion"
-    }
-
-    if (-not (Test-Command 'npm')) {
-        Write-Warn "npm est introuvable alors que Node.js est present."
+        Write-Warn "Node.js vient d'etre installe mais n'est pas encore visible."
         Write-Warn "Fermez ce terminal, rouvrez-le, puis relancez ce script."
         exit 1
     }
-
-    Write-Host "    Installation de @shopify/cli via npm..."
-    $code = Invoke-Native -FilePath 'npm' -Arguments @('install', '-g', '@shopify/cli@latest')
-
-    if ($code -ne 0) {
-        Write-Warn "npm a echoue (code $code)."
-        Write-Warn "Si l'erreur mentionne un refus d'acces, relancez PowerShell"
-        Write-Warn "en tant qu'administrateur puis reexecutez ce script."
-        exit 1
-    }
-
-    Update-PathFromRegistry
+    Write-Ok "Node.js $nodeVersion"
 }
+
+if (-not (Test-Command 'npm')) {
+    Write-Warn "npm est introuvable alors que Node.js est present."
+    Write-Warn "Fermez ce terminal, rouvrez-le, puis relancez ce script."
+    exit 1
+}
+
+# --- Shopify CLI -------------------------------------------------------
+Write-Step "Installation du Shopify CLI (npm)"
+Write-Host "    Installation de @shopify/cli via npm..."
+$code = Invoke-Native -FilePath 'npm' -Arguments @('install', '-g', '@shopify/cli@latest')
+
+if ($code -ne 0) {
+    Write-Warn "npm a echoue (code $code)."
+    Write-Warn "Si l'erreur mentionne un refus d'acces, relancez PowerShell"
+    Write-Warn "en tant qu'administrateur puis reexecutez ce script."
+    exit 1
+}
+
+Update-PathFromRegistry
 
 # --- Verification ------------------------------------------------------
 Write-Step "Verification"
