@@ -28,25 +28,25 @@ powershell -ExecutionPolicy Bypass -File .\install-shopify-cli.ps1
 ### Ce que fait le script
 
 1. installe **Git** s'il est absent (requis par le CLI pour les thèmes et les apps) ;
-2. installe le **Shopify CLI** via `winget` ;
-3. si `winget` est indisponible ou échoue, bascule sur **npm**, en installant
-   Node.js au préalable si nécessaire ;
+2. installe **Node.js LTS** s'il est absent ou trop ancien ;
+3. installe le **Shopify CLI** via `npm` ;
 4. vérifie que la commande `shopify` répond.
 
 ## Installation manuelle
 
-Si vous préférez ne pas passer par le script :
-
-```powershell
-winget install --id Shopify.ShopifyCLI --exact
-```
-
-Ou via npm, qui exige **Node.js 22.12.0 ou plus** (contrainte `engines` de
-`@shopify/cli` 4.x) :
+Si vous préférez ne pas passer par le script, installez d'abord
+**Node.js 22.12.0 ou plus** (contrainte `engines` de `@shopify/cli` 4.x),
+puis :
 
 ```powershell
 npm install -g @shopify/cli@latest
 ```
+
+> **Pas de paquet winget.** Shopify ne publie aucun manifeste dans
+> [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) : une
+> commande du type `winget install --id Shopify.ShopifyCLI` échoue avec
+> « Aucun package ne correspond aux critères sélectionnés ». `npm` est la
+> seule voie d'installation automatisable sous Windows.
 
 ## Vérification
 
@@ -73,4 +73,4 @@ shopify theme dev --store votre-boutique.myshopify.com
 | --- | --- | --- |
 | `shopify` : commande introuvable | Le `PATH` de la session en cours date d'avant l'installation | Fermer et rouvrir le terminal |
 | npm refuse l'installation globale | Droits insuffisants sur le dossier global de npm | Relancer PowerShell en tant qu'administrateur |
-| `winget` introuvable | App Installer absent ou Windows trop ancien | Le script bascule seul sur npm |
+| `winget` introuvable | App Installer absent ou Windows trop ancien | Installer Node.js à la main, puis `npm install -g @shopify/cli@latest` |
